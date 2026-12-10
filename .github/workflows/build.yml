@@ -18,8 +18,10 @@ jobs:
           java-version: '17'
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Install Android SDK 34
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+        run: sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
       - name: Download Ruffle Web Self-Hosted
         shell: bash
         run: |
@@ -32,8 +34,12 @@ jobs:
           fi
           curl -fL "$url" -o /tmp/ruffle.zip
           unzip -q /tmp/ruffle.zip -d /tmp/ruffle
-          find /tmp/ruffle -type f -name ruffle.js -print -quit | grep -q .
-          root="$(dirname "$(find /tmp/ruffle -type f -name ruffle.js -print -quit)")"
+          ruffle_js="$(find /tmp/ruffle -type f -name ruffle.js -print -quit)"
+          if [ -z "$ruffle_js" ]; then
+            echo "В архиве Ruffle отсутствует ruffle.js"
+            exit 1
+          fi
+          root="$(dirname "$ruffle_js")"
           cp -a "$root"/. app/src/main/assets/ruffle/
           test -s app/src/main/assets/ruffle/ruffle.js
       - name: Set up Gradle
