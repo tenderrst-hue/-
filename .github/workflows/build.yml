@@ -37,7 +37,13 @@ jobs:
         working-directory: IsaacRecomp/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          # Maven Central may temporarily return HTTP 429; retry with backoff.
+          for i in 1 2 3; do
+            ./gradlew assembleRelease --no-daemon --stacktrace && break
+            if [ "$i" = 3 ]; then exit 1; fi
+            echo "Gradle failed (attempt $i); retrying after $((i * 60)) seconds"
+            sleep $((i * 60))
+          done
           mkdir -p ../../out
           cp app/build/outputs/apk/release/*.apk ../../out/IsaacRecomp.apk
 
