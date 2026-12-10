@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#120c09;color:#e8dcc4;font:bold 15px serif;touch-action:none;user-select:none}
+#game,ruffle-player{width:100%;height:100%;display:block}
+.c{position:fixed;z-index:9;box-sizing:border-box;background:#d9cbaacc;color:#2b1a12;border:3px solid #2b1a12;border-radius:48% 52% 45% 55%/54% 46% 55% 45%;display:flex;align-items:center;justify-content:center;touch-action:none}
+.stick{width:34vh;height:34vh;bottom:5vh;background:#3a281d88;border-color:#d9cbaa99}
+.knob{width:14vh;height:14vh;border-radius:50%;background:#d9cbaadd;border:3px solid #2b1a12;pointer-events:none}
+.btn{width:15vh;height:15vh;font-size:3.6vh}
+#msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+</style>
+<div id="game"></div><div id="msg"></div>
+<div class="c stick" id="move" style="left:3vw"></div>
+<div class="c stick" id="shoot" style="right:3vw"></div>
+<div class="c btn" data-k="Space" style="right:3vw;bottom:43vh">Предмет</div>
+<div class="c btn" data-k="KeyE" style="left:3vw;bottom:43vh">Бомба</div>
+<div class="c btn" data-k="KeyQ" style="right:3vw;bottom:61vh">Карта</div>
+<div class="c btn" data-k="Enter" style="left:3vw;bottom:61vh">OK</div>
+<div class="c btn" data-k="Escape" style="left:3vw;top:3vh;height:10vh">Пауза</div>
+<div class="c btn" id="file" style="right:3vw;top:3vh;height:10vh">Файл</div>
+<script src="ruffle/ruffle.js"></script>
+<script>
+const KEYS={KeyW:['w',87],KeyA:['a',65],KeyS:['s',83],KeyD:['d',68],KeyE:['e',69],KeyQ:['q',81],Space:[' ',32],Enter:['Enter',13],Escape:['Escape',27],ArrowUp:['ArrowUp',38],ArrowDown:['ArrowDown',40],ArrowLeft:['ArrowLeft',37],ArrowRight:['ArrowRight',39]};
+const held=new Set();let player;
+function send(code,down){if(down===held.has(code))return;down?held.add(code):held.delete(code);const [key,n]=KEYS[code];const t=player||document.body;if(player)player.focus();t.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key,code,keyCode:n,which:n,bubbles:true,composed:true,cancelable:true}));}
+function releaseAll(){[...held].forEach(c=>send(c,false));}
+function control(el,move,end){let id=null;const stop=e=>{e.stopPropagation();if(e.pointerId===id){id=null;end();}};el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(id!==null)return;id=e.pointerId;el.setPointerCapture(id);move(e);});el.addEventListener('pointermove',e=>{if(e.pointerId===id)move(e);});el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop);}
+function stick(el,[up,left,down,right],single){const knob=el.appendChild(document.createElement('div'));knob.className='knob';const set=(x,y)=>{const dead=.25;if(single){if(Math.abs(x)>Math.abs(y))y=0;else x=0;}send(left,x<-dead);send(right,x>dead);send(up,y<-dead);send(down,y>dead);};control(el,e=>{const r=el.getBoundingClientRect(),h=r.width/2;let x=(e.clientX-r.left-h)/h,y=(e.clientY-r.top-h)/h;const m=Math.max(1,Math.hypot(x,y));x/=m;y/=m;knob.style.transform=`translate(${x*h*.6}px,${y*h*.6}px)`;set(x,y);},()=>{knob.style.transform='';set(0,0);});}
+stick(document.getElementById('move'),['KeyW','KeyA','KeyS','KeyD'],false);
+stick(document.getElementById('shoot'),['ArrowUp','ArrowLeft','ArrowDown','ArrowRight'],true);
+document.querySelectorAll('[data-k]').forEach(b=>control(b,()=>send(b.dataset.k,true),()=>send(b.dataset.k,false)));
+control(document.getElementById('file'),()=>{},()=>Android.pick());
+const msg=document.getElementById('msg');
+if(!window.RufflePlayer?.newest){msg.textContent='Ruffle не найден. Проверьте комплект Ruffle в APK.';}
+else if(!Android.hasGame()){msg.textContent='Нажми «Файл» и выбери свой .swf или Flash-projector .exe.';}
+else{player=window.RufflePlayer.newest().createPlayer();document.getElementById('game').appendChild(player);player.load({url:'game.swf',autoplay:'on',unmuteOverlay:'hidden',splashScreen:false,letterbox:'on',contextMenu:'off',allowScriptAccess:false,allowNetworking:'none'}).then(()=>player.focus()).catch(e=>msg.textContent='Ошибка запуска: '+e);}
+</script>
