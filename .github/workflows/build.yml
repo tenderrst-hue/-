@@ -1,56 +1,49 @@
-name: Build Basement Player APK
+name: Build IsaacRecomp Android APK
+
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
-      - name: Checkout
+      - name: Checkout IsaacRecomp source
         uses: actions/checkout@v4
-      - name: Set up Java
+        with:
+          repository: whylurking/IsaacRecomp
+          ref: 40fa1534bf1f83e9546dbabfc5245782c8056db8
+          path: IsaacRecomp
+
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: IsaacRecomp/android/**/*.gradle*
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Install Android SDK 34
-        run: sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
-      - name: Download Ruffle Web Self-Hosted
-        shell: bash
+
+      - name: Build release APK
+        working-directory: IsaacRecomp/android
         run: |
-          set -euo pipefail
-          mkdir -p app/src/main/assets/ruffle
-          url="$(curl -fsSL https://api.github.com/repos/ruffle-rs/ruffle/releases/latest | jq -r '[.assets[].browser_download_url | select(test("web.*selfhosted.*\\.zip$"; "i"))][0] // empty')"
-          if [ -z "$url" ]; then
-            echo "Не найден ZIP Ruffle Web Self-hosted в последнем релизе."
-            exit 1
-          fi
-          curl -fL "$url" -o /tmp/ruffle.zip
-          unzip -q /tmp/ruffle.zip -d /tmp/ruffle
-          ruffle_js="$(find /tmp/ruffle -type f -name ruffle.js -print -quit)"
-          if [ -z "$ruffle_js" ]; then
-            echo "В архиве Ruffle отсутствует ruffle.js"
-            exit 1
-          fi
-          root="$(dirname "$ruffle_js")"
-          cp -a "$root"/. app/src/main/assets/ruffle/
-          test -s app/src/main/assets/ruffle/ruffle.js
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-      - name: Build debug APK
-        run: gradle assembleDebug
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          mkdir -p ../../out
+          cp app/build/outputs/apk/release/*.apk ../../out/IsaacRecomp.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: BasementPlayer-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: IsaacRecomp-Android
+          path: out/IsaacRecomp.apk
           if-no-files-found: error
