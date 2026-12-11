@@ -55,5 +55,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: IsaacRecomp-Android-touch-v2
-          path: source/out/IsaacRecomp.apk
+          path: out/IsaacRecomp.apk
           if-no-files-found: error
