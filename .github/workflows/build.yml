@@ -13,12 +13,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - name: Checkout IsaacRecomp source
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          repository: whylurking/IsaacRecomp
-          ref: 40fa1534bf1f83e9546dbabfc5245782c8056db8
-          path: IsaacRecomp
+
+      - name: Extract uploaded touch v2 source
+        run: |
+          test -f IsaacRecomp_touch_v2.zip
+          mkdir -p source
+          unzip -q IsaacRecomp_touch_v2.zip -d source
+          test -f source/IsaacRecomp-main/android/gradlew
+          test -f source/IsaacRecomp-main/CMakeLists.txt
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -26,7 +30,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-          cache-dependency-path: IsaacRecomp/android/**/*.gradle*
+          cache-dependency-path: source/IsaacRecomp-main/android/**/*.gradle*
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -34,7 +38,7 @@ jobs:
           packages: platform-tools
 
       - name: Build release APK
-        working-directory: IsaacRecomp/android
+        working-directory: source/IsaacRecomp-main/android
         run: |
           chmod +x gradlew
           # Maven Central may temporarily return HTTP 429; retry with backoff.
@@ -44,12 +48,12 @@ jobs:
             echo "Gradle failed (attempt $i); retrying after $((i * 60)) seconds"
             sleep $((i * 60))
           done
-          mkdir -p ../../out
-          cp app/build/outputs/apk/release/*.apk ../../out/IsaacRecomp.apk
+          mkdir -p ../../../out
+          cp app/build/outputs/apk/release/*.apk ../../../out/IsaacRecomp.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: IsaacRecomp-Android
-          path: out/IsaacRecomp.apk
+          name: IsaacRecomp-Android-touch-v2
+          path: source/out/IsaacRecomp.apk
           if-no-files-found: error
